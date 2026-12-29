@@ -1,0 +1,35 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          if [ -f project.zip ]; then unzip -o project.zip -x '.github/*'; fi
+          if [ -f icon.png ]; then mkdir -p assets; cp icon.png assets/icon.png; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+      - name: Generate Android files
+        run: |
+          flutter create --platforms=android --org com.x360 --project-name x360_extractor .
+          sed -i 's/flutter\.compileSdkVersion/35/' android/app/build.gradle
+          sed -i -E 's/("com.android.application" version )"[^"]+"/\1"8.2.1"/; s/("org.jetbrains.kotlin.android" version )"[^"]+"/\1"1.9.24"/' android/settings.gradle
+      - run: flutter pub get
+      - name: App icon
+        run: |
+          if [ -f assets/icon.png ]; then dart run flutter_launcher_icons; else echo "No icon, skipping"; fi
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: build/app/outputs/flutter-apk/app-release.apk
